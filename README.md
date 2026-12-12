@@ -9,3 +9,6 @@ Ficheros: index.html, app.js (interfaz), parser.js (lector del PDF), calculos.js
 1. Abre la web en Chrome (Android) y pulsa "Añadir a pantalla de inicio" / "Instalar aplicación".
 2. Pulsa **Subir PDF** (o, ya instalada, comparte el PDF con la app desde Archivos o el correo).
 3. En **Ajustes** pon tu jornada semanal y los festivos de tu comunidad y localidad.
+
+## APK para Android
+Cada cambio en `main` genera un APK en [Releases](../../releases/latest) (`micuadrante.apk`). La app va dentro del APK y funciona sin conexión.

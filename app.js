@@ -337,10 +337,18 @@ function toast(msg) {
   clearTimeout(tt); tt = setTimeout(() => t.remove(), 3500);
 }
 
+// Puente con la app Android (APK): PDFs compartidos desde otras apps.
+window.importarPdfBase64 = (b64) => {
+  const bin = atob(b64); const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return importarFicheros([new File([bytes], 'cuadrante.pdf', { type: 'application/pdf' })]);
+};
+window.avisoNativo = (m) => toast(m);
+
 render();
 recogerCompartidos().catch(console.error);
 
 // Sin conexión: service worker (solo si la página se sirve por https o localhost)
-if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+if ('serviceWorker' in navigator && location.protocol !== 'file:' && location.hostname !== 'appassets.androidplatform.net') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
