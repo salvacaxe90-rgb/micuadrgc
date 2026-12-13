@@ -1,9 +1,9 @@
 // Importar el cuadrante con la cámara: foto de la pantalla del ordenador -> casillas -> OCR -> revisión -> guardar.
 import { ESTADOS, CODIGOS, MESES, iso } from './parser.js';
-import { CW, CH, enderezar, analizarRejilla, interpretarTexto, columnaDelDia1, homografia, aplicar } from './foto.js';
+import { CW, CH, enderezar, lineasRejilla, analizarRejilla, interpretarTodos, columnaDelDia1, homografia, aplicar } from './foto.js';
 
 const BASE = new URL('./vendor/tesseract/', import.meta.url).href;
-const MAX_LADO = 2600;
+const MAX_LADO = 4000;
 const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const css = (rgb) => `rgb(${rgb.map((v) => Math.round(v * 255)).join(',')})`;
 const textoSobre = (rgb) => (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) > 0.55 ? '#111' : '#fff';
@@ -269,6 +269,16 @@ export function abrirCamara({ mesInicial, alGuardar, toast }) {
 
 // Casillas -> días con entradas
 function construir(celdas, mes) {
+  // Colores parecidos en la misma foto = mismo estado (la foto desvía un poco los tonos)
+  const todos = celdas.flatMap((c) => c.segmentos);
+  for (const s of todos) {
+    const votos = {};
+    for (const o of todos) if (Math.hypot(o.rgb[0] - s.rgb[0], o.rgb[1] - s.rgb[1], o.rgb[2] - s.rgb[2]) < 0.07) votos[o.estado] = (votos[o.estado] || 0) + 1;
+    s.estadoFinal = Object.entries(votos).sort((a, b) => b[1] - a[1])[0][0];
+  }
+  todos.forEach((s) => { s.estado = s.estadoFinal; });
+  const conTexto = celdas.flatMap((c) => c.segmentos.filter((s) => !s.vacio));
+  interpretarTodos(conTexto.map((s) => s.textos || [s.texto])).forEach((l, i) => { conTexto[i].leidas = l; });
   const primero = new Date(mes.anio, mes.mes, 1);
   const inicio = new Date(mes.anio, mes.mes, 1 - (primero.getDay() + 6) % 7);
   return celdas.map((c) => {
@@ -279,11 +289,14 @@ function construir(celdas, mes) {
       if (s.vacio && s.estado === 'sustitucion_mando') { entradas.push({ ...base, codigo: 'SM', inicio: null, fin: null, texto: '', continuacion: false }); continue; }
       if (s.vacio || s.salientePrevio) entradas.push({ ...base, codigo: '', inicio: null, fin: null, texto: '', continuacion: true });
       if (s.vacio) continue;
-      const leidas = interpretarTexto(s.texto || '');
+      const leidas = s.leidas || [];
       if (!leidas.length && s.texto && !/[A-Z0-9]/i.test(s.texto)) continue; // solo rayas o puntos: borde de la barra
+      if (s.estado === 'sustitucion_mando' && !leidas.some((e) => ['M', 'T', 'N'].includes(e.codigo))) { entradas.push({ ...base, codigo: 'SM', inicio: null, fin: null, texto: s.texto || '', continuacion: false }); continue; }
       if (!leidas.length) entradas.push({ ...base, codigo: s.estado === 'descanso' ? 'DS' : '', inicio: null, fin: null, texto: s.texto || '', continuacion: false, dudosa: true });
       for (const e of leidas) {
-        const x = { ...base, ...e, texto: s.texto, continuacion: false };
+        const x = { ...base, ...e, texto: e.leido || s.texto, continuacion: false };
+        if (s.estado === 'descanso' && !CODIGOS[x.codigo]) Object.assign(x, { codigo: 'DS', inicio: null, fin: null, dudosa: true });
+        delete x.leido;
         if (s.estado === 'sustitucion_mando' && (!x.codigo || (x.inicio === '00:00' && x.fin === '00:00'))) Object.assign(x, { codigo: 'SM', inicio: null, fin: null });
         if (x.inicio === '00:00' && x.fin === '00:00' && !x.codigo) x.dudosa = true;
         entradas.push(x);
@@ -295,7 +308,8 @@ function construir(celdas, mes) {
 
 // Foto (ImageData) + esquinas -> días leídos. Separado de la interfaz para poder probarlo.
 export async function procesar({ src, esquinas, filas, mes, avance = () => {} }) {
-  const recta = enderezar(src, esquinas, filas);
+  const lineas = lineasRejilla(enderezar(src, esquinas, filas, 0.2), filas, 0.2);
+  const recta = enderezar(src, esquinas, filas, 0.2, lineas);
   const celdas = analizarRejilla(recta, filas);
   avance('Cargando el lector de texto (la primera vez tarda un poco)', 0.05);
   const w = await ocr();
@@ -314,6 +328,15 @@ export async function procesar({ src, esquinas, filas, mes, avance = () => {} })
   for (const s of segs) {
     const r = await w.recognize(aCanvas(s.ocr));
     s.texto = r.data.text.trim();
+    s.textos = [s.texto];
+    // Si no sale una lectura limpia, se prueba otra vez con más contraste y como una sola línea
+    if (!interpretarTodos([s.texto])[0].length || interpretarTodos([s.texto])[0].some((e) => e.dudosa || e.leido)) {
+      const r2 = await w.recognize(aCanvas(s.ocr2));
+      await w.setParameters({ tessedit_pageseg_mode: '7' });
+      const r3 = await w.recognize(aCanvas(s.ocr));
+      await w.setParameters({ tessedit_pageseg_mode: '6' });
+      s.textos.push(r2.data.text.trim(), r3.data.text.trim());
+    }
     avance(`Leyendo casillas (${++hechos} de ${segs.length})`, 0.1 + 0.9 * hechos / segs.length);
 }
   // Mes: si el día 1 no cae donde debería, se busca el mes cercano que encaja
