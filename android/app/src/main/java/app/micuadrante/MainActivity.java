@@ -1,6 +1,9 @@
 package app.micuadrante;
 
+import android.Manifest;
 import android.app.Activity;
+import android.content.pm.PackageManager;
+import android.webkit.PermissionRequest;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -21,6 +24,8 @@ import java.util.ArrayList;
 public class MainActivity extends Activity {
     private static final String INICIO = "https://appassets.androidplatform.net/assets/www/index.html";
     private static final int ELEGIR_PDF = 1;
+    private static final int PERMISO_CAMARA = 2;
+    private PermissionRequest peticionCamara;
     private WebView web;
     private ValueCallback<Uri[]> callbackFichero;
     private final ArrayList<Uri> pendientes = new ArrayList<>();
@@ -38,6 +43,7 @@ public class MainActivity extends Activity {
         s.setDatabaseEnabled(true);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
+        s.setMediaPlaybackRequiresUserGesture(false);
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
@@ -60,12 +66,28 @@ public class MainActivity extends Activity {
             public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (callbackFichero != null) callbackFichero.onReceiveValue(null);
                 callbackFichero = cb;
+                boolean imagen = false;
+                for (String t : p.getAcceptTypes()) if (t != null && t.startsWith("image")) imagen = true;
                 Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 i.addCategory(Intent.CATEGORY_OPENABLE);
-                i.setType("application/pdf");
-                i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                i.setType(imagen ? "image/*" : "application/pdf");
+                i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, !imagen);
                 startActivityForResult(i, ELEGIR_PDF);
                 return true;
+            }
+
+            // Cámara para leer el cuadrante de la pantalla del ordenador (getUserMedia)
+            @Override
+            public void onPermissionRequest(PermissionRequest r) {
+                boolean video = false;
+                for (String x : r.getResources()) if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(x)) video = true;
+                if (!video) { r.deny(); return; }
+                if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                    r.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                } else {
+                    peticionCamara = r;
+                    requestPermissions(new String[]{Manifest.permission.CAMERA}, PERMISO_CAMARA);
+                }
             }
         });
         setContentView(web);
@@ -123,6 +145,14 @@ public class MainActivity extends Activity {
         }
         callbackFichero.onReceiveValue(r);
         callbackFichero = null;
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] permisos, int[] res) {
+        if (req != PERMISO_CAMARA || peticionCamara == null) return;
+        if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) peticionCamara.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+        else peticionCamara.deny();
+        peticionCamara = null;
     }
 
     @Override

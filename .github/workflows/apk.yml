@@ -23,7 +23,8 @@ jobs:
       - name: Copiar la web dentro del APK
         run: |
           mkdir -p android/app/src/main/assets/www
-          cp index.html app.js parser.js calculos.js manifest.webmanifest icon-192.png icon-512.png android/app/src/main/assets/www/
+          cp index.html app.js parser.js calculos.js foto.js camara.js manifest.webmanifest icon-192.png icon-512.png android/app/src/main/assets/www/
+          cp -r vendor android/app/src/main/assets/www/
       - name: Compilar
         working-directory: android
         env:

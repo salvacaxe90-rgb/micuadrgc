@@ -1,5 +1,5 @@
-const CACHE = 'cuadrante-v2';
-const FICHEROS = ['./', 'index.html', 'app.js', 'parser.js', 'calculos.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'cuadrante-v3';
+const FICHEROS = ['./', 'index.html', 'app.js', 'parser.js', 'calculos.js', 'foto.js', 'camara.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FICHEROS)).then(() => self.skipWaiting()));

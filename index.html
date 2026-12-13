@@ -62,11 +62,45 @@
   .meses { font-size:13px; color:var(--suave); }
   .toast { position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom) + 20px); transform:translateX(-50%); background:#222; color:#fff; padding:10px 16px; border-radius:10px; font-size:14px; z-index:20; max-width:90vw; }
   .pie { text-align:center; font-size:12px; color:var(--suave); margin-top:10px; }
+  /* Importar con la cámara */
+  .cam { position:fixed; inset:0; z-index:30; background:#0d100f; color:#fff; display:flex; flex-direction:column; }
+  .cam-barra { display:flex; align-items:center; gap:10px; padding: calc(env(safe-area-inset-top) + 10px) 12px 10px; background:#000; font-size:16px; }
+  .cam-x { background:none; border:0; color:#fff; font-size:22px; width:40px; height:40px; cursor:pointer; }
+  .cam-visor { position:relative; flex:1; overflow:hidden; }
+  .cam-visor video { width:100%; height:100%; object-fit:cover; display:block; background:#000; }
+  .cam-guia { position:absolute; left:4%; right:4%; top:50%; transform:translateY(-55%); aspect-ratio: 7 / 5; border:2px solid rgba(0,220,140,.95); border-radius:6px; box-shadow:0 0 0 2000px rgba(0,0,0,.35);
+    background-image: linear-gradient(90deg, rgba(0,220,140,.5) 1px, transparent 1px); background-size: calc(100% / 7) 100%; }
+  .cam-msg { position:absolute; left:12px; right:12px; bottom:12px; font-size:13px; text-align:center; background:rgba(0,0,0,.55); padding:8px; border-radius:8px; }
+  .cam-pie { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 16px calc(env(safe-area-inset-bottom) + 14px); background:#000; }
+  .cam-sec { color:#fff; border-color:#444; min-width:84px; }
+  .cam-ok { background:var(--verde); color:#fff; flex:1; }
+  .cam-disparo { width:68px; height:68px; border-radius:50%; border:4px solid #fff; background:rgba(255,255,255,.25); cursor:pointer; }
+  .cam-lienzo { flex:1; display:flex; align-items:center; justify-content:center; overflow:hidden; padding:8px; min-height:0; }
+  .cam-ayuda { font-size:13px; color:#cfd6d2; padding:4px 14px; }
+  .cam-opciones { display:flex; gap:14px; padding:6px 14px; font-size:14px; }
+  .cam-opciones input, .cam-opciones select { font:inherit; font-size:16px; padding:6px; border-radius:8px; border:1px solid #444; background:#1c221f; color:#fff; margin-left:6px; }
+  .cam-progreso { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:24px; text-align:center; }
+  .cam-bar { width:80%; height:6px; background:#333; border-radius:3px; overflow:hidden; } .cam-bar i { display:block; height:100%; width:0; background:#00c27a; transition:width .2s; }
+  .cam-anillo { width:42px; height:42px; border-radius:50%; border:4px solid #333; border-top-color:#00c27a; animation: gira 1s linear infinite; } @keyframes gira { to { transform:rotate(360deg); } }
+  .rv { flex:1; overflow:auto; padding:10px; background:var(--fondo); color:var(--texto); }
+  .rv-dia { display:flex; gap:10px; background:var(--tarjeta); border:1px solid var(--borde); border-radius:12px; padding:8px; margin-bottom:8px; }
+  .rv-dia.fuera { opacity:.6; }
+  .rv-dia img { width:84px; height:auto; border-radius:6px; align-self:flex-start; flex:none; }
+  .rv-cuerpo { flex:1; min-width:0; display:flex; flex-direction:column; gap:6px; }
+  .rv-ent { display:grid; grid-template-columns: minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr) auto; gap:4px; border-left:6px solid #ccc; padding-left:6px; }
+  .rv-ent select, .rv-ent input { font:inherit; font-size:15px; padding:4px; border-radius:6px; border:1px solid var(--borde); background:var(--fondo); color:var(--texto); min-width:0; width:100%; }
+  .rv-est { grid-column: 1 / -1; font-size:13px !important; }
+  .rv-sal { grid-column: span 2; font-size:13px; color:var(--suave); align-self:center; }
+  .rv-ent button, .rv-mas { background:none; border:1px solid var(--borde); color:var(--texto); border-radius:6px; padding:4px 8px; cursor:pointer; font:inherit; font-size:13px; }
+  .rv-mas { align-self:flex-start; }
+  .rv .aviso { width:100%; }
+  .sub { font-size:13px; color:var(--suave); }
 </style>
 </head>
 <body>
 <header>
   <h1 id="titulo">Mi cuadrante<small id="persona"></small></h1>
+  <button class="btn btn-claro" id="camara" aria-label="Foto de la pantalla" title="Foto de la pantalla">📷</button>
   <button class="btn btn-claro" id="subir">Subir PDF</button>
   <input type="file" id="fichero" accept="application/pdf,.pdf" multiple hidden>
 </header>
