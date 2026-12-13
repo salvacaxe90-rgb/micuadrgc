@@ -1,4 +1,5 @@
 import { leerCuadrante, ESTADOS, CODIGOS, MESES, iso } from './parser.js';
+import { abrirCamara } from './camara.js';
 import { calcularMes, acumularDAS, trabajadorNocturno } from './calculos.js';
 
 // Festivos nacionales comunes (sin los autonómicos ni locales, que cada usuario añade en Ajustes).
@@ -46,6 +47,15 @@ document.getElementById('subir').onclick = () => document.getElementById('ficher
 document.getElementById('fichero').onchange = async (ev) => {
   const files = [...ev.target.files]; ev.target.value = '';
   await importarFicheros(files);
+};
+
+// Foto de la pantalla del ordenador
+document.getElementById('camara').onclick = () => {
+  const d = new Date(hoy); if (d.getDate() >= 20) d.setMonth(d.getMonth() + 1, 1); // a final de mes suele llegar el cuadrante del siguiente
+  abrirCamara({ mesInicial: { anio: d.getFullYear(), mes: d.getMonth() }, toast, alGuardar: (m) => {
+    importarMes(m); datos.meses[m.clave].origen = 'foto'; guardar();
+    vista = { anio: m.anio, mes: m.mes }; toast(`Cargado desde foto: ${MESES[m.mes]} ${m.anio}`); render();
+  } });
 };
 
 // PDFs compartidos desde otra app de Android (ver sw.js)
@@ -130,9 +140,10 @@ function render() {
   if (!Object.keys(datos.meses).length) {
     app.innerHTML = `<div class="card vacio">
       <h2>Sube tu cuadrante</h2>
-      <p>Pulsa <b>Subir PDF</b> y elige el PDF de tu cuadrante mensual. Se guarda solo en este móvil y funciona sin conexión. Puedes subir un mes nuevo cada vez que lo tengas.</p>
+      <p>Pulsa <b>Subir PDF</b> y elige el PDF de tu cuadrante mensual, o pulsa <b>📷</b> y haz una foto al cuadrante en la pantalla del ordenador. Se guarda solo en este móvil y funciona sin conexión. Puedes subir un mes nuevo cada vez que lo tengas.</p>
       <p>Después, en <b>Ajustes</b> (al final de la pantalla), pon tu jornada y los festivos de tu comunidad y localidad.</p>
       <button class="btn btn-claro" style="background:var(--verde);color:#fff" onclick="document.getElementById('fichero').click()">Subir PDF</button>
+      <button class="btn btn-linea" onclick="document.getElementById('camara').click()">📷 Foto de la pantalla</button>
     </div>`;
     return;
   }
