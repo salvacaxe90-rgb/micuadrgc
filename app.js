@@ -20,6 +20,7 @@ let datos = migrar(cargar());
 const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
 let vista = ultimoMesConDatos() || { anio: hoy.getFullYear(), mes: hoy.getMonth() };
 let seleccion = iso(hoy);
+let pestana = 'hoy';
 
 function cargar() {
   try { return JSON.parse(localStorage.getItem(CLAVE) || 'null') || { dias: {}, meses: {}, persona: [] }; }
@@ -54,7 +55,7 @@ document.getElementById('camara').onclick = () => {
   const d = new Date(hoy); if (d.getDate() >= 20) d.setMonth(d.getMonth() + 1, 1); // a final de mes suele llegar el cuadrante del siguiente
   abrirCamara({ mesInicial: { anio: d.getFullYear(), mes: d.getMonth() }, toast, alGuardar: (m) => {
     importarMes(m); datos.meses[m.clave].origen = 'foto'; guardar();
-    vista = { anio: m.anio, mes: m.mes }; toast(`Cargado desde foto: ${MESES[m.mes]} ${m.anio}`); render();
+    vista = { anio: m.anio, mes: m.mes }; toast(`Cargado desde foto: ${MESES[m.mes]} ${m.anio}`); pestana = 'mes'; render();
   } });
 };
 
@@ -82,7 +83,7 @@ async function importarFicheros(files) {
     const ult = ok.at(-1).split(' ');
     vista = { anio: +ult[1], mes: MESES.indexOf(ult[0]) };
     toast(`Cargado: ${ok.join(', ')}`);
-    render();
+    pestana = 'mes'; render();
   }
 }
 
@@ -137,17 +138,25 @@ function htmlPill(e) {
 // ---------- Render ----------
 function render() {
   document.getElementById('persona').textContent = datos.persona?.slice(1, 4).join(' ') || '';
-  if (!Object.keys(datos.meses).length) {
+  document.querySelectorAll('#navInf button').forEach((b) => b.classList.toggle('on', b.dataset.tab === pestana));
+  if (!Object.keys(datos.meses).length && pestana !== 'ajustes') {
     app.innerHTML = `<div class="card vacio">
+      <svg viewBox="0 0 24 24"><path d="M5 22q-.825 0-1.412-.587T3 20V6q0-.825.588-1.412T5 4h1V2h2v2h8V2h2v2h1q.825 0 1.413.588T21 6v14q0 .825-.587 1.413T19 22H5Zm0-2h14V10H5v10Z"/></svg>
       <h2>Sube tu cuadrante</h2>
-      <p>Pulsa <b>Subir PDF</b> y elige el PDF de tu cuadrante mensual, o pulsa <b>📷</b> y haz una foto al cuadrante en la pantalla del ordenador. Se guarda solo en este móvil y funciona sin conexión. Puedes subir un mes nuevo cada vez que lo tengas.</p>
-      <p>Después, en <b>Ajustes</b> (al final de la pantalla), pon tu jornada y los festivos de tu comunidad y localidad.</p>
-      <button class="btn btn-claro" style="background:var(--verde);color:#fff" onclick="document.getElementById('fichero').click()">Subir PDF</button>
-      <button class="btn btn-linea" onclick="document.getElementById('camara').click()">📷 Foto de la pantalla</button>
+      <p>Elige el PDF de tu cuadrante mensual o haz una foto al cuadrante en la pantalla del ordenador. Se guarda solo en este móvil y funciona sin conexión.</p>
+      <p>Después, en <b>Ajustes</b>, pon tu jornada y los festivos de tu comunidad y localidad.</p>
+      <div class="acciones">
+        <button class="btn btn-lleno" onclick="document.getElementById('fichero').click()">Subir PDF</button>
+        <button class="btn btn-linea" onclick="document.getElementById('camara').click()">Foto de la pantalla</button>
+      </div>
     </div>`;
     return;
   }
-  app.innerHTML = tarjetaHoy() + tarjetaMes() + tarjetaDetalle() + tarjetaResumen() + tarjetaLeyenda() + tarjetaAjustes();
+  const t = (x) => `<div class="titulo-sec">${x}</div>`;
+  if (pestana === 'hoy') app.innerHTML = tarjetaHoy() + t('Detalle') + tarjetaDetalle(iso(hoy));
+  else if (pestana === 'mes') app.innerHTML = tarjetaMes() + tarjetaDetalle(seleccion);
+  else if (pestana === 'resumen') app.innerHTML = tarjetaResumen() + tarjetaLeyenda();
+  else app.innerHTML = tarjetaAjustes();
   enlazar();
 }
 
@@ -184,13 +193,13 @@ function tarjetaMes() {
   </div>`;
 }
 
-function tarjetaDetalle() {
-  const d = fecha(seleccion);
-  const reg = datos.dias[seleccion];
+function tarjetaDetalle(dia = seleccion) {
+  const d = fecha(dia);
+  const reg = datos.dias[dia];
   let cuerpo;
   if (!reg) cuerpo = '<div class="sub">No hay datos de este día. Sube el PDF de ese mes.</div>';
   else if (!reg.entradas.length) cuerpo = '<div class="sub">Sin asignar.</div>';
-  else cuerpo = entradasDe(seleccion).map((e) => {
+  else cuerpo = entradasDe(dia).map((e) => {
     const est = estadoInfo(e.estado);
     let lineas = [];
     if (e.continuacion) lineas.push('Continúa la noche del día anterior (hasta las 06:00).');
@@ -255,7 +264,7 @@ function bloqueCalculo(anio, mes, horasSimples) {
     ${h.descansosCompensatorios ? `<div class="sub">Descansos compensatorios: ${h.descansosCompensatorios}</div>` : ''}
     <div class="sub">Para DAS: ${r.das.serviciosFestivo} servicios en festivo, ${r.das.serviciosNocturnos} nocturnos</div>
     ${bloqueDAS(anio, mes)}
-    ${avisos.length ? `<details style="margin-top:8px"><summary>Avisos (${avisos.length})</summary>${avisos.map((a) => `<div class="aviso">${f(a.fecha)}: ${a.texto}</div>`).join('')}</details>` : ''}
+    ${avisos.length ? `<details style="margin-top:8px"><summary>Avisos (${avisos.length})</summary>${avisos.map((a) => `<div class="aviso">${a.fecha ? f(a.fecha) + ": " : ""}${a.texto}</div>`).join('')}</details>` : ''}
     <div class="pie">Cálculo orientativo según OG 11/2014. Jornada ${String(cfg().jornada).replace('.', ',')} h/semana · ${festivos().filter((x) => x.startsWith(String(anio))).length} festivos de ${anio} (cámbialos en Ajustes).</div>`;
 }
 
@@ -285,8 +294,8 @@ function tarjetaLeyenda() {
 function tarjetaAjustes() {
   const c = cfg();
   const meses = Object.keys(datos.meses).sort().map((k) => { const [a, m] = k.split('-'); return `${MESES[+m - 1]} ${a}`; }).join(', ') || '—';
-  const campo = 'width:100%;margin:4px 0 10px;font:inherit;font-size:16px;border-radius:8px;border:1px solid var(--borde);background:var(--fondo);color:var(--texto);padding:8px';
-  return `<div class="card"><details id="ajustes"${datos.abrirAjustes ? ' open' : ''}><summary>Ajustes</summary>
+  const campo = 'width:100%;margin:4px 0 10px;font:inherit;font-size:16px;border-radius:4px;border:1px solid var(--contorno);background:var(--fondo);color:var(--texto);padding:12px';
+  return `<div class="card"><div id="ajustes"><div style="font-size:16px;font-weight:500">Ajustes</div>
     <div style="margin-top:10px" class="meses">
     <label for="cJornada">Jornada semanal (horas)</label>
     <input id="cJornada" type="number" step="0.5" min="1" max="60" value="${c.jornada}" style="${campo}">
@@ -301,17 +310,18 @@ function tarjetaAjustes() {
     </div>
     <label for="fest">Festivos (uno por línea, AAAA-MM-DD). Vienen los nacionales: añade los de tu comunidad y tu localidad.</label>
     <textarea id="fest" rows="6" style="${campo}">${festivos().join('\n')}</textarea>
-    <button class="btn btn-linea" id="guardarCfg">Guardar ajustes</button>
+    <button class="btn btn-lleno" id="guardarCfg">Guardar ajustes</button>
     <button class="btn btn-linea" id="festNac">Volver a festivos nacionales</button>
     <p>Meses cargados: ${meses}</p>
     <button class="btn btn-linea" id="borrar">Borrar todos los datos</button>
-    </div></details></div>
+    </div></div></div>
     <div class="pie">Los datos solo se guardan en este dispositivo.</div>`;
 }
 
 function enlazar() {
-  document.getElementById('ant').onclick = () => { vista = mover(-1); render(); };
-  document.getElementById('sig').onclick = () => { vista = mover(1); render(); };
+  const ant = document.getElementById('ant'), sig = document.getElementById('sig');
+  if (ant) ant.onclick = () => { vista = mover(-1); render(); };
+  if (sig) sig.onclick = () => { vista = mover(1); render(); };
   app.querySelectorAll('.dia').forEach((el) => el.onclick = () => {
     seleccion = el.dataset.f;
     const d = fecha(seleccion);
@@ -330,15 +340,20 @@ function enlazar() {
   };
   const fn = document.getElementById('festNac');
   if (fn) fn.onclick = () => { document.getElementById('fest').value = FESTIVOS_NACIONALES.join('\n'); };
-  const aj = document.getElementById('ajustes');
-  if (aj) aj.ontoggle = () => { datos.abrirAjustes = aj.open; };
   const b = document.getElementById('borrar');
   if (b) b.onclick = () => { if (b.dataset.ok) { delete b.dataset.ok; datos = { dias: {}, meses: {}, persona: [], config: datos.config }; guardar(); render(); } else { b.dataset.ok = 1; b.textContent = 'Pulsa otra vez para borrar'; } };
   // Deslizar para cambiar de mes
   const g = app.querySelector('.grid'); let x0 = null;
-  g.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
-  g.addEventListener('touchend', (e) => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 60) { vista = mover(dx < 0 ? 1 : -1); render(); } });
+  if (g) g.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+  if (g) g.addEventListener('touchend', (e) => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 60) { vista = mover(dx < 0 ? 1 : -1); render(); } });
 }
+// Navegación inferior y barra superior con sombra al desplazar
+document.querySelectorAll('#navInf button').forEach((b) => b.onclick = () => {
+  pestana = b.dataset.tab;
+  if (pestana === 'mes' && !datos.dias[seleccion]) seleccion = iso(hoy);
+  render(); window.scrollTo({ top: 0 });
+});
+addEventListener('scroll', () => document.getElementById('barra').classList.toggle('elev', scrollY > 4), { passive: true });
 function mover(n) { const d = new Date(vista.anio, vista.mes + n, 1); return { anio: d.getFullYear(), mes: d.getMonth() }; }
 
 let tt;
