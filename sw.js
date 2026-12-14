@@ -1,4 +1,4 @@
-const CACHE = 'cuadrante-v3';
+const CACHE = 'cuadrante-v4';
 const FICHEROS = ['./', 'index.html', 'app.js', 'parser.js', 'calculos.js', 'foto.js', 'camara.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
